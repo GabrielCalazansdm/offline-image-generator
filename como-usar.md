@@ -3,10 +3,11 @@
 Este guia é para quem só quer usar o programa para gerar a imagem do top
 cut, sem mexer com código, terminal ou nada técnico.
 
-> Você vai precisar do arquivo `vgc-topcut.jar` já pronto (alguém precisa
-> te repassar esse arquivo, por exemplo por WhatsApp, Drive ou pen drive).
-> Esse arquivo ainda não está disponível para download direto neste
-> repositório.
+> Você vai precisar do arquivo `vgc-topcut-<versão>.jar` já pronto. Baixe a
+> versão mais recente na página de
+> [Releases](https://github.com/GabrielCalazansdm/offline-image-generator/releases)
+> do repositório (o arquivo `.jar` fica na seção "Assets" do release mais
+> recente).
 
 ## O que você precisa ter instalado
 
