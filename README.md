@@ -127,3 +127,7 @@ generator at [generator.joaoabel.pt](https://generator.joaoabel.pt/)
 ([original repo](https://github.com/joaomlsantos/vgc-topcut-image-generator)),
 created by **@Pocket_Rotom** and **@ProjectHawke**. Many thanks to them for
 the original concept and design.
+
+## License
+
+[MIT-0](LICENSE) (MIT No Attribution).
