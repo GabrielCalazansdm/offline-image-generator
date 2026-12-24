@@ -14,8 +14,11 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  build-jar:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.name }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,24 +37,94 @@ jobs:
         id: tag
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+            name="${{ github.event.inputs.tag }}"
           else
-            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            name="${GITHUB_REF_NAME}"
           fi
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          echo "version=${name#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload jar for the other jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: fat-jar
+          path: target/vgc-topcut.jar
+          if-no-files-found: error
+
+  build-windows-exe:
+    needs: build-jar
+    runs-on: windows-latest
+    steps:
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download jar
+        uses: actions/download-artifact@v4
+        with:
+          name: fat-jar
+          path: input
+
+      - name: Bundle English OCR data
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force input/tessdata | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata" `
+            -OutFile input/tessdata/eng.traineddata
+
+      - name: Build standalone app (exe + bundled Java runtime)
+        shell: pwsh
+        run: |
+          # jpackage's version must be numeric (e.g. 1.2.3); drop any pre-release suffix like -beta.
+          $appVersion = ("${{ needs.build-jar.outputs.version }}" -split '[-+]')[0]
+          jpackage --type app-image `
+            --name VGC-Topcut `
+            --input input `
+            --main-jar vgc-topcut.jar `
+            --main-class com.vgctopcut.Main `
+            --app-version $appVersion `
+            --vendor "VGC Topcut" `
+            --java-options "-Dfile.encoding=UTF-8" `
+            --dest dist
+
+      - name: Zip portable build
+        id: zip
+        shell: pwsh
+        run: |
+          $zip = "VGC-Topcut-${{ needs.build-jar.outputs.version }}-windows-x64.zip"
+          Compress-Archive -Path dist/VGC-Topcut -DestinationPath $zip
+          "path=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Upload zip for the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: ${{ steps.zip.outputs.path }}
+          if-no-files-found: error
+
+  release:
+    needs: [build-jar, build-windows-exe]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build outputs
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
 
       - name: Rename jar with version
-        id: artifact
-        run: |
-          version="${{ steps.tag.outputs.name }}"
-          version="${version#v}"
-          cp target/vgc-topcut.jar "vgc-topcut-${version}.jar"
-          echo "path=vgc-topcut-${version}.jar" >> "$GITHUB_OUTPUT"
+        run: cp artifacts/fat-jar/vgc-topcut.jar "vgc-topcut-${{ needs.build-jar.outputs.version }}.jar"
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.name }}
+          tag_name: ${{ needs.build-jar.outputs.tag }}
           files: |
-            ${{ steps.artifact.outputs.path }}
+            vgc-topcut-${{ needs.build-jar.outputs.version }}.jar
+            artifacts/windows-exe/*.zip
             como-usar.md
           generate_release_notes: true

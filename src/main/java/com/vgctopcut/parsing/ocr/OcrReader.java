@@ -20,6 +20,11 @@ final class OcrReader {
         if (env != null && new File(env).isDirectory())
             return env;
 
+        // Bundled data shipped next to the jar (e.g. the standalone Windows build).
+        File bundled = new File(com.vgctopcut.resources.Utils.resolveAppDir(), "tessdata");
+        if (new File(bundled, "eng.traineddata").isFile())
+            return bundled.getAbsolutePath();
+
         String[] candidates = {
             "C:\\Program Files\\Tesseract-OCR\\tessdata",
             "/usr/share/tesseract-ocr/5/tessdata",
