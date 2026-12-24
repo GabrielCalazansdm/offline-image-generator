@@ -3,70 +3,87 @@
 Este guia é para quem só quer usar o programa para gerar a imagem do top
 cut, sem mexer com código, terminal ou nada técnico.
 
-> Você vai precisar do arquivo `vgc-topcut-<versão>.jar` já pronto. Baixe a
-> versão mais recente na página de
-> [Releases](https://github.com/GabrielCalazansdm/offline-image-generator/releases)
-> do repositório (o arquivo `.jar` fica na seção "Assets" do release mais
-> recente).
+## Baixando o programa
 
-## O que você precisa ter instalado
+Abra a página de
+[Releases](https://github.com/GabrielCalazansdm/offline-image-generator/releases)
+e, na seção "Assets" do release mais recente, baixe o arquivo
+**`VGC-Topcut-<versão>-windows-x64.zip`**.
 
-Antes de tudo, você precisa ter o **Java** instalado no computador (é um
-programa gratuito, parecido com instalar qualquer outro app).
+1. Clique com o botão direito no `.zip` e escolha **"Extrair tudo"**.
+2. Guarde a pasta extraída num lugar seu, como a Área de Trabalho ou
+   Documentos. **Não** coloque em `C:\Arquivos de Programas`: o programa
+   salva as imagens dos Pokémon dentro da própria pasta.
+3. Abra a pasta e dê **dois cliques** em **`VGC-Topcut.exe`**.
 
-1. Acesse: https://www.java.com/pt-BR/download/
-2. Clique no botão de download e instale como qualquer programa (só ir
-   clicando em "Avançar"/"Próximo" até terminar).
+Não precisa instalar o Java nem o Tesseract: o programa já vem com tudo,
+inclusive a leitura de fotos/prints das standings.
 
-Se você já tiver o Java instalado, pode pular esse passo.
+> Na primeira vez, o Windows pode mostrar o aviso "O Windows protegeu o
+> computador". Clique em **"Mais informações"** e depois em
+> **"Executar assim mesmo"**.
 
-> Só é necessário instalar mais alguma coisa (o **Tesseract**) se você for
-> gerar as standings a partir de uma **foto ou print de tela**, em vez de um
-> arquivo `.tdf` do torneio. Se for usar o arquivo `.tdf`, pode ignorar isso.
-> Nesse caso, baixe em https://github.com/tesseract-ocr/tesseract e instale
-> normalmente, também clicando em "Avançar" até o fim.
+<details>
+<summary>Usa Mac ou Linux? Use o arquivo .jar</summary>
 
-## Como abrir o programa
+Baixe o `vgc-topcut-<versão>.jar` no mesmo release. Ele precisa do
+**Java 21 ou mais novo**: instale, por exemplo, o
+[Temurin 21](https://adoptium.net/pt-BR/temurin/releases/?version=21).
+Depois dê dois cliques no `.jar` ou, no terminal, rode
+`java -jar vgc-topcut-<versão>.jar`.
 
-1. Encontre o arquivo chamado algo como `vgc-topcut.jar` (a extensão do
-   arquivo é `.jar`).
-2. Dê **dois cliques** nele, como você faria para abrir qualquer programa.
-3. Uma janela do programa deve abrir na tela.
+Para ler standings de foto/print com o `.jar`, instale também o
+[Tesseract](https://github.com/tesseract-ocr/tesseract).
+</details>
 
-Se dois cliques não abrirem nada (às vezes o Windows não sabe abrir arquivos
-`.jar` sozinho), clique com o **botão direito** no arquivo, escolha
-**"Abrir com"** e selecione **Java**.
+## Como é a janela
+
+- **À esquerda**, os campos, em três grupos:
+  - **Sources**: a pasta dos PDFs e o arquivo de standings.
+  - **Tournament**: os dados do torneio.
+  - **Output**: onde salvar a imagem, logo, resolução e fundo transparente.
+- **No meio**, a tabela de standings e, ao lado, a prévia da imagem.
+- **No topo**, os dois botões principais, **"1. Load Standings"** e
+  **"2. Generate Image"**, o menu **"More"** e o botão ☀/☾, que troca entre
+  tema escuro e claro.
+
+Para escolher um arquivo ou pasta, clique no **"…"** dentro do campo.
 
 ## Como gerar a imagem do top cut
 
-Depois que a janela do programa abrir:
+1. **Pasta dos PDFs** (*Team PDFs folder*): escolha a pasta com os PDFs de
+   "Team List (For Opponents)" dos jogadores, um PDF por jogador.
+2. **Standings**: escolha o arquivo `.tdf` do torneio, uma foto/print de
+   tela das standings, ou um `.json` salvo antes.
+3. Clique em **"1. Load Standings"**.
+4. Confira a tabela. A ordem das linhas é a colocação final.
+   - Linhas em **vermelho** estão sem nome ou sem resultado: corrija antes
+     de gerar.
+   - Dê **dois cliques** numa célula para editar.
+   - Use **↑ ↓** para mudar a ordem e **+ −** para adicionar ou remover
+     jogadores.
+5. Confira os dados do torneio em **Tournament**: nome, formato
+   (ex.: "VGC 2026 - Regulation M-B"), data (já vem com a data de hoje),
+   tipo de torneio e divisão (Júnior, Sênior ou Master).
+6. Clique em **"2. Generate Image"**. A imagem aparece na prévia; dê dois
+   cliques nela para abrir em tamanho real.
+7. Para abrir a pasta onde a imagem foi salva, use **More → Open Output
+   Folder**.
 
-1. **Escolha a pasta dos PDFs**: clique no botão para selecionar a pasta que
-   tem os PDFs de "Team List (For Opponents)" dos jogadores (um PDF por
-   jogador).
-2. **Escolha o arquivo de standings**: clique no botão para selecionar o
-   arquivo `.tdf` do torneio, ou uma foto/print de tela das standings.
-3. Clique em **"Load Standings"** para carregar as informações.
-4. Confira a tabela que aparece com os nomes e colocação dos jogadores.
-   Se algum nome estiver errado (o programa pode errar ao ler fotos), você
-   pode corrigir clicando na linha e editando o texto. Também dá para
-   reordenar, adicionar ou remover jogadores nessa tabela.
-5. Preencha as informações do torneio nos campos indicados:
-   - Nome do torneio
-   - Formato (ex.: "VGC 2026 - Regulation M-B")
-   - Data
-   - Tipo de torneio
-   - Divisão (Júnior, Sênior ou Master)
-6. Clique em **"Generate Image"** para criar a imagem.
-7. Clique em **"Open Output Folder"** para abrir a pasta onde a imagem foi
-   salva e ver o resultado.
+## Salvar e continuar depois
+
+Em **More → Save Session (JSON)…** você salva tudo: os campos e a tabela.
+Depois, abra com **More → Open Session (JSON)…** e continue de onde parou.
+
+Se você usar um arquivo `.json` como standings, o **"Load Standings"**
+também preenche nome, formato, data e tipo do torneio que estiverem nele.
 
 ## Dica
 
-Se for a primeira vez usando o programa, clique em **"Prefetch All
-Sprites"** antes de gerar sua primeira imagem. Isso baixa, de uma vez só,
-todas as imagens de Pokémon e itens que o programa usa, para que as
-próximas vezes funcionem mais rápido e sem precisar de internet.
+Na primeira vez, use **More → Prefetch All Sprites…** antes de gerar a
+primeira imagem. Isso baixa de uma vez todas as imagens de Pokémon e itens
+(demora alguns minutos), e depois o programa funciona mais rápido e sem
+internet.
 
 ## Créditos
 
