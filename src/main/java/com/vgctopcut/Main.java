@@ -16,6 +16,9 @@ public class Main {
         if (args.length > 0) {
             System.exit(new CommandLine(new BatchTopcut()).execute(args));
         }
-        SwingUtilities.invokeLater(TopcutGui::new);
+        SwingUtilities.invokeLater(() -> {
+            TopcutGui.installLookAndFeel();
+            new TopcutGui();
+        });
     }
 }

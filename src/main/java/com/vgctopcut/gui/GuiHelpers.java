@@ -70,8 +70,26 @@ public class GuiHelpers {
 
         frame.setCursor(busy ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : Cursor.getDefaultCursor());
 
+        if (progressBar != null) {
+            progressBar.setVisible(busy);
+            progressBar.setIndeterminate(busy);
+        }
+        if (statusLabel != null) {
+            statusLabel.setText(busy ? (message != null ? message : Messages.get("gui.status.working"))
+                    : Messages.get("gui.status.ready"));
+        }
+
         if (message != null)
             System.out.println(message);
+    }
+
+    private JLabel statusLabel;
+    private JProgressBar progressBar;
+
+    /** Attaches the status-bar widgets that {@link #setBusy} updates; both may be {@code null}. */
+    public void setStatusWidgets(JLabel statusLabel, JProgressBar progressBar) {
+        this.statusLabel = statusLabel;
+        this.progressBar = progressBar;
     }
 
     /** Shows a modal error dialog with the given message, parented to the main window. */

@@ -21,6 +21,14 @@ public class LocalRender {
         g.drawImage(img, x, y, w, h, null);
     }
 
+    /** Scales {@code img} to fit within a {@code boxW}x{@code boxH} box (preserving aspect ratio) and centers it there. */
+    private static void drawImageFitted(Graphics2D g, BufferedImage img, int x, int y, int boxW, int boxH) {
+        double scale = Math.min(boxW / (double) img.getWidth(), boxH / (double) img.getHeight());
+        int w = (int) Math.round(img.getWidth() * scale);
+        int h = (int) Math.round(img.getHeight() * scale);
+        drawImageScaled(g, img, x + (boxW - w) / 2, y + (boxH - h) / 2, w, h);
+    }
+
     /**
      * PIL anchor="ls": (x,y) is the left edge, baseline. Java's drawString already does this.
      */
@@ -37,6 +45,10 @@ public class LocalRender {
         g.drawString(text, x - width, y);
     }
 
+    /** Side length (px) the logo and tour-type icon are each drawn/fit into, and the gap (px) after each. */
+    private static final int HEADER_BADGE_SIZE = 142;
+    private static final int HEADER_BADGE_GAP = 16;
+
     /**
      * Composes the bundled template, tournament header, division counts, and each ranked player's
      * row (name, record, CP earned, Pokemon/item icons) into a single PNG at {@code outputPath}.
@@ -47,12 +59,17 @@ public class LocalRender {
      * @param tourFormat    format string (e.g. "VGC 2026 - Regulation M-B"), drawn under the tournament name
      * @param divisions     player count per division key ("junior"/"senior"/"master")
      * @param rankedPlayers players in rank order (index 0 = 1st place)
+     * @param logoFile      optional logo image drawn before (to the left of) the tournament name; {@code null} to omit
+     * @param transparentBackground if true, leaves the canvas alpha 0 instead of filling it with the bundled blue background
+     * @param scale         output scale factor (1 = native template resolution, 2 = double, etc.); text and
+     *                      vector shapes render crisply at any scale, bitmap icons upscale smoothly (not sharper)
      * @param outputPath    file the rendered PNG is written to
-     * @throws IOException if a bundled/cached image can't be read or the output PNG can't be written
+     * @throws IOException if a bundled/cached image, or {@code logoFile}, can't be read, or the output PNG can't be written
      */
     public static void renderTopcut(
             String tourName, String tourType, String date, String tourFormat,
-            Map<String, Integer> divisions, List<Player> rankedPlayers, File outputPath
+            Map<String, Integer> divisions, List<Player> rankedPlayers, File logoFile,
+            boolean transparentBackground, int scale, File outputPath
     ) throws IOException {
         Font fontRegular = Resources.loadFont("Montserrat/static/Montserrat-Regular.ttf", 24);
         Font fontBold = Resources.loadFont("Montserrat/static/Montserrat-Bold.ttf", 24);
@@ -65,25 +82,37 @@ public class LocalRender {
         int totalP = rankedPlayers.size() - 1;
         int dynamicHeight = 346 + (40 * (totalP % 2)) + 151 * (totalP / 2) + 50;
 
-        BufferedImage im = new BufferedImage(w, dynamicHeight, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage im = new BufferedImage(w * scale, dynamicHeight * scale, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = im.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.scale(scale, scale); // every coordinate/size below stays in native (1x) template units
 
-        BufferedImage background = Resources.loadBundledImage("solid_background.png");
-        g.drawImage(background, 0, 0, w, dynamicHeight, 0, 0, w, dynamicHeight, null);
+        if (!transparentBackground) {
+            BufferedImage background = Resources.loadBundledImage("solid_background.png");
+            g.drawImage(background, 0, 0, w, dynamicHeight, 0, 0, w, dynamicHeight, null);
+        }
 
         BufferedImage headerBar = Resources.loadBundledImage("header_bar.png");
         drawImageAt(g, headerBar, 0, 41);
 
+        int headerX = 22;
+        if (logoFile != null) {
+            BufferedImage logo = ImageIO.read(logoFile);
+            if (logo == null) throw new IOException("not a recognizable image: " + logoFile);
+            drawImageFitted(g, logo, headerX, 25, HEADER_BADGE_SIZE, HEADER_BADGE_SIZE);
+            headerX += HEADER_BADGE_SIZE + HEADER_BADGE_GAP;
+        }
+
         boolean hasIcon = Constants.ICON_TOUR_TYPES.contains(tourType);
         if (hasIcon) {
             BufferedImage tourIcon = Resources.loadBundledImage("tours/" + tourType.toLowerCase() + ".png");
-            drawImageAt(g, tourIcon, 22, 25);
+            drawImageAt(g, tourIcon, headerX, 25);
+            headerX += HEADER_BADGE_SIZE + HEADER_BADGE_GAP;
         }
 
-        int nameX = hasIcon ? 200 : 60;
+        int nameX = (logoFile != null || hasIcon) ? headerX + 20 : 60;
         g.setColor(Color.WHITE);
         g.setFont(fontBold);
         drawTextLeftBaseline(g, tourName, nameX, 80);

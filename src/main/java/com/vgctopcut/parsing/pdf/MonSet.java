@@ -1,6 +1,7 @@
 package com.vgctopcut.parsing.pdf;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * One Pokemon's parsed fields: species, nature, ability, item, move1..move4 (any may be absent).
@@ -32,6 +33,40 @@ public class MonSet extends LinkedHashMap<String, String> {
         return species;
     }
 
+    private static final java.util.regex.Pattern PARENTHETICAL_FORM =
+        java.util.regex.Pattern.compile("^(.+?)\\s*\\(([^)]+)\\)$");
+    private static final Map<String, String> REGIONAL_FORM_ALIASES = Map.of(
+        "alolan", "alola",
+        "galarian", "galar",
+        "hisuian", "hisui",
+        "paldean", "paldea"
+    );
+
+    /**
+     * Some team-list PDFs spell out forms as "Species (Form Description)" (e.g. "Ninetales (Alolan
+     * Form)", "Lycanroc (Dusk Form)", "Basculegion (Male)") rather than Showdown's hyphenated
+     * "Species-Form" style the sprite index uses, so this untangles the parenthetical into a slug.
+     *
+     * @param species a species name, with or without a "(Form Description)" suffix
+     * @return a best-effort sprite-index-style slug, e.g. "ninetales-alola", "basculegion"
+     */
+    private static String speciesSlug(String species) {
+        java.util.regex.Matcher m = PARENTHETICAL_FORM.matcher(species.strip());
+        if (!m.matches()) {
+            return species.toLowerCase().replace(" ", "-");
+        }
+
+        String baseSlug = m.group(1).toLowerCase().replace(" ", "-");
+        String descriptor = m.group(2).strip();
+        descriptor = descriptor.replaceAll("(?i)\\s+(form|pattern|type)$", "").strip();
+        descriptor = REGIONAL_FORM_ALIASES.getOrDefault(descriptor.toLowerCase(), descriptor);
+
+        if (descriptor.isEmpty() || descriptor.equalsIgnoreCase("male")) {
+            return baseSlug;
+        }
+        return baseSlug + "-" + descriptor.toLowerCase().replace(" ", "-");
+    }
+
     /**
      * Sprite-index key (e.g. "blastoise-mega", "charizard-mega-x") for a set.
      *
@@ -46,10 +81,10 @@ public class MonSet extends LinkedHashMap<String, String> {
         MegaStone mega = MegaStone.MEGA_STONES.get(key);
         if (mega != null && mega.getBaseSpecies().equalsIgnoreCase(species)) {
             String megaSuffix = mega.getSuffix().isEmpty() ? "-mega" : "-mega" + mega.getSuffix().toLowerCase();
-            return species.toLowerCase().replace(" ", "-") + megaSuffix;
+            return speciesSlug(species) + megaSuffix;
         }
 
-        return species.toLowerCase().replace(" ", "-");
+        return speciesSlug(species);
     }
 
     /**

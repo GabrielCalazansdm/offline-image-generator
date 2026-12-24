@@ -26,25 +26,31 @@ public class GuiGenerateImage {
     private final JComboBox<String> tourTypeCombo;
     private final JComboBox<String> divisionCombo;
     private final JTextField outputField;
+    private final JTextField logoField;
+    private final JCheckBox transparentBackgroundCheck;
+    private final JComboBox<String> scaleCombo;
     private final JButton openOutputButton;
-    private final JLabel previewLabel;
+    private final PreviewPanel previewPanel;
     private final GuiStandings standings;
     private final GuiHelpers helper;
 
     /** Wires this handler to the form fields, table, and buttons it reads from/updates; rendering starts via {@link #onGenerate()}. */
     public GuiGenerateImage(RowsTableModel tableModel, JTextField tourNameField, JTextField formatField,
-                            JTextField dateField, JTextField outputField, JComboBox<String> tourTypeCombo,
-                            JComboBox<String> divisionCombo, JButton openOutputButton, JLabel previewLabel,
-                            GuiHelpers helper, GuiStandings standings) {
+                            JTextField dateField, JTextField outputField, JTextField logoField, JCheckBox transparentBackgroundCheck,
+                            JComboBox<String> scaleCombo, JComboBox<String> tourTypeCombo, JComboBox<String> divisionCombo,
+                            JButton openOutputButton, PreviewPanel previewPanel, GuiHelpers helper, GuiStandings standings) {
         this.tableModel = tableModel;
         this.tourNameField = tourNameField;
         this.formatField = formatField;
         this.dateField = dateField;
         this.outputField = outputField;
+        this.logoField = logoField;
+        this.transparentBackgroundCheck = transparentBackgroundCheck;
+        this.scaleCombo = scaleCombo;
         this.tourTypeCombo = tourTypeCombo;
         this.divisionCombo = divisionCombo;
         this.openOutputButton = openOutputButton;
-        this.previewLabel = previewLabel;
+        this.previewPanel = previewPanel;
 
         this.helper = helper;
         this.standings = standings;
@@ -89,6 +95,8 @@ public class GuiGenerateImage {
 
         String outputText = outputField.getText().strip();
         File outputPath = outputText.isEmpty() ? new File(tourName + "-top-cut.png") : new File(outputText);
+        String logoText = logoField.getText().strip();
+        File logoFile = logoText.isEmpty() ? null : new File(logoText);
         final String finalDivision = division;
 
         helper.setBusy(true, Messages.get("gui.log.renderingImage"));
@@ -104,29 +112,27 @@ public class GuiGenerateImage {
             divisions.put("master", 0);
             divisions.put(finalDivision, rankedPlayers.size());
 
-            LocalRender.renderTopcut(tourName, tourType, date, tourFormat, divisions, rankedPlayers, outputPath);
+            int scale = parseScale((String) scaleCombo.getSelectedItem());
+            LocalRender.renderTopcut(tourName, tourType, date, tourFormat, divisions, rankedPlayers, logoFile,
+                    transparentBackgroundCheck.isSelected(), scale, outputPath);
             System.out.println(Messages.get("gui.log.wroteOutput", outputPath.getAbsolutePath()));
             lastOutputFile = outputPath;
 
             BufferedImage image = ImageIO.read(outputPath);
             SwingUtilities.invokeLater(() -> {
-                showPreview(image);
+                showPreview(image, outputPath);
                 openOutputButton.setEnabled(true);
             });
             return null;
         }, "Generate Image");
     }
 
-    private void showPreview(BufferedImage image) {
-        int maxWidth = 380;
-        int width = image.getWidth(), height = image.getHeight();
+    static int parseScale(String label) {
+        return label == null ? 1 : Integer.parseInt(label.replace("x", ""));
+    }
 
-        double scale = Math.min(1.0, maxWidth / (double) width);
-        int w = (int) (width * scale), h = (int) (height * scale);
-
-        Image scaled = image.getScaledInstance(w, h, Image.SCALE_SMOOTH);
-        previewLabel.setIcon(new ImageIcon(scaled));
-        previewLabel.setText(null);
+    private void showPreview(BufferedImage image, File source) {
+        previewPanel.setImage(image, source);
     }
 
     /** Opens the OS file browser at the folder containing the last successfully rendered image, if any. */

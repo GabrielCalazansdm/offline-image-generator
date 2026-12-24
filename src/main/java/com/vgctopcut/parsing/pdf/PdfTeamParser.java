@@ -43,6 +43,47 @@ public class PdfTeamParser {
     private static final double RIGHT_LABEL_MAX_X = 380;
     private static final double LINE_TOLERANCE = 3;
 
+    private static final Map<String, String> GRID_FIELD_LABELS = new LinkedHashMap<>();
+    static {
+        GRID_FIELD_LABELS.put("nature", "nature");
+        GRID_FIELD_LABELS.put("ability", "ability");
+        GRID_FIELD_LABELS.put("item", "item");
+        GRID_FIELD_LABELS.put("move 1", "move1");
+        GRID_FIELD_LABELS.put("move 2", "move2");
+        GRID_FIELD_LABELS.put("move 3", "move3");
+        GRID_FIELD_LABELS.put("move 4", "move4");
+    }
+    private static final java.util.regex.Pattern GRID_POKEMON_LABEL =
+        java.util.regex.Pattern.compile("^pokemon \\d+$");
+    private static final String GRID_LANGUAGE_COLUMN = "EN";
+
+    private static final java.util.regex.Pattern PLAYER_NAME_LINE =
+        java.util.regex.Pattern.compile("^(.+?)\\s*\\|\\s*Player\\s*ID\\s*:.*$", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Reads the player's name off a team-list PDF's header line (e.g. "Ana Cláudia Lira | Player ID:
+     * 4714372", from the Play Smart List Engine format), for renaming the file to match.
+     *
+     * @param pdfFile a team-list PDF
+     * @return the player's name, or {@code null} if the PDF's first line isn't in a recognized
+     *         "Name | Player ID: ..." format
+     * @throws IOException if the PDF can't be read
+     */
+    public static String extractPlayerName(File pdfFile) throws IOException {
+        List<Word> words = extractWords(pdfFile);
+        if (words.isEmpty()) return null;
+
+        double topmostTop = words.stream().mapToDouble(Word::getTop).min().orElseThrow();
+        String headerLine = words.stream()
+            .filter(w -> Math.abs(w.getTop() - topmostTop) <= LINE_TOLERANCE)
+            .min(Comparator.comparingDouble(Word::getX0))
+            .map(Word::getText)
+            .orElse("");
+
+        java.util.regex.Matcher m = PLAYER_NAME_LINE.matcher(headerLine);
+        return m.matches() ? m.group(1).strip() : null;
+    }
+
 
     private static String normalizePokemonChar(String text) {
         return text.replace("Pok�mon", "Pokemon").replace("Pokémon", "Pokemon");
@@ -122,12 +163,18 @@ public class PdfTeamParser {
     }
 
     /**
-     * @param pdfFile a "Team List (For Opponents)" tournament PDF
+     * @param pdfFile a "Team List (For Opponents)" tournament PDF, in either the official
+     *                two-Pokemon-per-row layout or the Play Smart List Engine per-language-column layout
      * @return the six parsed Pokemon sets, in sheet reading order
      * @throws IOException if the PDF can't be read
      */
     public static List<MonSet> parseSets(File pdfFile) throws IOException {
         List<Row> rows = extractRows(pdfFile);
+        Row header = findLanguageGridHeader(rows);
+        if (header != null) {
+            return parseLanguageGridSets(rows, header);
+        }
+
         List<MonSet> leftSets = new ArrayList<>(), rightSets = new ArrayList<>();
         MonSet leftCurrent = null, rightCurrent = null;
 
@@ -177,6 +224,87 @@ public class PdfTeamParser {
             if (s.get("species") != null && !s.get("species").isEmpty()) result.add(s);
         }
 
+        return result;
+    }
+
+    /**
+     * Play Smart List Engine sheets (e.g. "Sharp League" tournaments) transpose the table: each
+     * row is a field ("Pokemon N", "Nature", "Ability", ...) and each column is a language
+     * (EN, ES-EU, ES-LA, ...), rather than two Pokemon side by side with label/value pairs.
+     *
+     * @return the header row listing language codes (e.g. "EN", "ES-EU", ...), or {@code null}
+     *         if {@code rows} isn't in that layout
+     */
+    private static Row findLanguageGridHeader(List<Row> rows) {
+        for (Row row : rows) {
+            for (Word w : row.getWords()) {
+                if (w.getText().equalsIgnoreCase(GRID_LANGUAGE_COLUMN)) return row;
+            }
+        }
+        return null;
+    }
+
+    /** @return [lo, hi) x-range of the {@link #GRID_LANGUAGE_COLUMN} column, from the header row's language positions */
+    private static double[] languageColumnRange(Row header) {
+        List<Word> sorted = new ArrayList<>(header.getWords());
+        sorted.sort(Comparator.comparingDouble(Word::getX0));
+
+        int idx = -1;
+        for (int i = 0; i < sorted.size(); i++) {
+            if (sorted.get(i).getText().equalsIgnoreCase(GRID_LANGUAGE_COLUMN)) {
+                idx = i;
+                break;
+            }
+        }
+
+        double lo = idx <= 0 ? 0 : (sorted.get(idx - 1).getX0() + sorted.get(idx).getX0()) / 2;
+        double hi = idx == sorted.size() - 1
+            ? Double.MAX_VALUE
+            : (sorted.get(idx).getX0() + sorted.get(idx + 1).getX0()) / 2;
+        return new double[]{lo, hi};
+    }
+
+    private static Word findGridLabel(List<Word> words) {
+        for (Word w : words) {
+            String norm = normalizePokemonChar(w.getText()).toLowerCase().strip();
+            if (GRID_FIELD_LABELS.containsKey(norm) || GRID_POKEMON_LABEL.matcher(norm).matches()) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private static List<MonSet> parseLanguageGridSets(List<Row> rows, Row header) {
+        double[] range = languageColumnRange(header);
+        List<MonSet> sets = new ArrayList<>();
+        MonSet current = null;
+
+        for (Row row : rows) {
+            Word label = findGridLabel(row.getWords());
+            if (label == null) continue;
+
+            List<String> values = new ArrayList<>();
+            for (Word w : row.getWords()) {
+                if (w == label) continue;
+                if (w.getX0() >= range[0] && w.getX0() < range[1]) values.add(w.getText());
+            }
+            String value = String.join(" ", values).strip();
+
+            String norm = normalizePokemonChar(label.getText()).toLowerCase().strip();
+            if (GRID_POKEMON_LABEL.matcher(norm).matches()) {
+                if (current != null) sets.add(current);
+                current = new MonSet();
+                if (!value.isEmpty()) current.put("species", value);
+            } else if (current != null && !value.isEmpty()) {
+                current.put(GRID_FIELD_LABELS.get(norm), value);
+            }
+        }
+        if (current != null) sets.add(current);
+
+        List<MonSet> result = new ArrayList<>();
+        for (MonSet s : sets) {
+            if (s.get("species") != null && !s.get("species").isEmpty()) result.add(s);
+        }
         return result;
     }
 }

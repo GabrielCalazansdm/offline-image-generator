@@ -119,6 +119,11 @@ public class Resources {
         return slug;
     }
 
+    /** Serebii's item sprite filenames drop all spaces/punctuation rather than hyphenating, e.g. "fairyfeather". */
+    private static String slugifyItemSerebii(String itemName) {
+        return itemName.toLowerCase().replaceAll("[^a-z0-9]", "");
+    }
+
     private static void download(String url, File dest, boolean withUserAgent) throws IOException {
         java.net.URL u = java.net.URI.create(url).toURL();
         java.net.HttpURLConnection conn = (java.net.HttpURLConnection) u.openConnection();
@@ -152,7 +157,8 @@ public class Resources {
         String slug = slugifyItem(itemName);
         return List.of(
                 Constants.ITEM_SPRITE_SRC + slug + ".png",
-                Constants.SHOWDOWN_ITEM_SRC + slug + ".png"
+                Constants.SHOWDOWN_ITEM_SRC + slug + ".png",
+                Constants.SEREBII_ITEM_SRC + slugifyItemSerebii(itemName) + ".png"
         );
     }
 
@@ -176,21 +182,42 @@ public class Resources {
      *         (logged as a warning rather than thrown, so a missing sprite doesn't fail the whole render)
      */
     public static File ensurePokemonIcon(String iconName) {
-        String iconId = POKEMON_INDEX.get(iconName);
-        if (iconId == null) {
+        String resolvedName = resolvePokemonIconKey(iconName);
+        if (resolvedName == null) {
             System.out.println(Messages.get("resources.warn.noPokemonEntry",
                     iconName, new File(Constants.LOCAL_POKEMON_ICONS_DIR, "<id>.png")));
             return null;
         }
+        String iconId = POKEMON_INDEX.get(resolvedName);
         File localPath = new File(Constants.LOCAL_POKEMON_ICONS_DIR, iconId + ".png");
         if (localPath.isFile())
             return localPath;
 
         Constants.LOCAL_POKEMON_ICONS_DIR.mkdirs();
-        List<String> candidates = pokemonCandidateUrls(iconId, iconName);
+        List<String> candidates = pokemonCandidateUrls(iconId, resolvedName);
         if (downloadFirstSuccess(candidates, localPath, false))
             return localPath;
         System.out.println(Messages.get("resources.warn.pokemonDownloadFailed", iconName, candidates, localPath));
+        return null;
+    }
+
+    /**
+     * Some form descriptors (e.g. "sinistcha-unremarkable", "vivillon-meadow") don't have their own
+     * sprite entry — the index only has the base species, since the sprite doesn't actually vary by
+     * that particular form/pattern. So if the exact key isn't indexed, this falls back to
+     * progressively shorter prefixes (dropping one hyphenated segment at a time) until one matches.
+     *
+     * @param iconName sprite-index key, e.g. "vivillon-meadow"
+     * @return the indexed key that resolves it (possibly {@code iconName} itself), or {@code null} if none match
+     */
+    static String resolvePokemonIconKey(String iconName) {
+        String candidate = iconName;
+        while (candidate != null) {
+            if (POKEMON_INDEX.containsKey(candidate)) return candidate;
+            int lastDash = candidate.lastIndexOf('-');
+            if (lastDash < 0) return null;
+            candidate = candidate.substring(0, lastDash);
+        }
         return null;
     }
 

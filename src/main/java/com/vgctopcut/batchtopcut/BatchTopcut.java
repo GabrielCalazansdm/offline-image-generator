@@ -61,6 +61,15 @@ public class BatchTopcut implements Callable<Integer> {
     @Option(names = "--division", description = "junior, senior, or master.")
     private String divisionArg;
 
+    @Option(names = "--logo", description = "Logo image drawn before (to the left of) the tournament name.")
+    private File logoFile;
+
+    @Option(names = "--transparent-background", description = "Leave the background transparent instead of filling it with the bundled blue background.")
+    private boolean transparentBackground;
+
+    @Option(names = "--scale", defaultValue = "1", description = "Output scale factor (default: 1). 2 or 3 renders at double/triple resolution.")
+    private int scale;
+
     @Option(names = {"--output", "-o"}, description = "Output PNG path (default: <tour-name>-top-cut.png).")
     private File outputPath;
 
@@ -113,7 +122,7 @@ public class BatchTopcut implements Callable<Integer> {
 
         File output = outputPath != null ? outputPath : new File(tourName + "-top-cut.png");
 
-        LocalRender.renderTopcut(tourName, tourType, date, tourFormat, divisions, rankedPlayers, output);
+        LocalRender.renderTopcut(tourName, tourType, date, tourFormat, divisions, rankedPlayers, logoFile, transparentBackground, scale, output);
         System.out.println(Messages.get("cli.log.wroteOutput", output));
         return 0;
     }

@@ -54,6 +54,27 @@ public class MonSetTest {
     }
 
     @Test
+    void iconNameForTranslatesRegionalFormParenthetical() {
+        MonSet monSet = new MonSet();
+        monSet.put("species", "Ninetales (Alolan Form)");
+        assertEquals("ninetales-alola", MonSet.iconNameFor(monSet));
+    }
+
+    @Test
+    void iconNameForKeepsNonRegionalFormDescriptorAsSuffix() {
+        MonSet monSet = new MonSet();
+        monSet.put("species", "Lycanroc (Dusk Form)");
+        assertEquals("lycanroc-dusk", MonSet.iconNameFor(monSet));
+    }
+
+    @Test
+    void iconNameForDropsMaleQualifierAsTheDefaultForm() {
+        MonSet monSet = new MonSet();
+        monSet.put("species", "Basculegion (Male)");
+        assertEquals("basculegion", MonSet.iconNameFor(monSet));
+    }
+
+    @Test
     void toShowdownFormatsFullSet() {
         MonSet monSet = new MonSet();
         monSet.put("species", "Garchomp");

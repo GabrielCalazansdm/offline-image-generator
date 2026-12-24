@@ -1,17 +1,14 @@
 package com.vgctopcut.batchtopcut;
 
+import com.vgctopcut.parsing.StandingsJson;
 import com.vgctopcut.parsing.Teams;
 import com.vgctopcut.parsing.ocr.StandingsOcr;
 import com.vgctopcut.parsing.pdf.MonSet;
 import com.vgctopcut.parsing.tdf.TdfParser;
 import com.vgctopcut.resources.Messages;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -78,30 +75,17 @@ final class BatchStandings {
     }
 
     private static void writeDraft(List<StandingsOcr.StandingsRow> rows, File path) throws IOException {
-        JSONArray players = new JSONArray();
-        for (StandingsOcr.StandingsRow r : rows) {
-            JSONObject obj = new JSONObject();
-            obj.put("name", r.name());
-            obj.put("record", r.record() == null ? JSONObject.NULL : r.record());
-            players.put(obj);
-        }
-        JSONObject payload = new JSONObject();
-        payload.put("players", players);
-        Files.writeString(path.toPath(), payload.toString(2), StandardCharsets.UTF_8);
+        List<StandingsJson.Row> jsonRows = new ArrayList<>();
+        for (StandingsOcr.StandingsRow r : rows) jsonRows.add(new StandingsJson.Row(r.name(), r.record()));
+        StandingsJson.write(jsonRows, path);
     }
 
     private static List<StandingsEntry> loadStandingsJson(File path) throws IOException {
-        String text = Files.readString(path.toPath(), StandardCharsets.UTF_8);
-        JSONObject payload = new JSONObject(text);
-        JSONArray players = payload.getJSONArray("players");
         List<StandingsEntry> rows = new ArrayList<>();
         List<String> missing = new ArrayList<>();
-        for (int i = 0; i < players.length(); i++) {
-            JSONObject p = players.getJSONObject(i);
-            String name = p.getString("name");
-            String record = p.isNull("record") ? null : p.optString("record", null);
-            if (record == null || record.isEmpty()) missing.add(name);
-            rows.add(new StandingsEntry(name, record));
+        for (StandingsJson.Row r : StandingsJson.read(path)) {
+            if (r.record() == null || r.record().isEmpty()) missing.add(r.name());
+            rows.add(new StandingsEntry(r.name(), r.record()));
         }
         if (!missing.isEmpty()) {
             System.err.println(Messages.get("cli.error.missingRecords", path, String.join(", ", missing)));

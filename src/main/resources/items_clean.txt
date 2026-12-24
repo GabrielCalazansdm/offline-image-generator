@@ -2562,3 +2562,7 @@ Staraptite|9002
 Raichunite Y|9003
 Delphoxite|9004
 Golurkite|9005
+Raichunite X|9006
+Froslassite|9007
+Dragoninite|9008
+Crabominite|9009

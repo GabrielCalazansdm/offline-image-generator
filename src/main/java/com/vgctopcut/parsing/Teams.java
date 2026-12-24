@@ -38,6 +38,47 @@ public final class Teams {
         return teams;
     }
 
+    private static String sanitizeFilename(String name) {
+        return name.replaceAll("[\\\\/:*?\"<>|]", "_");
+    }
+
+    /**
+     * Renames each PDF in {@code pdfsDir} to its player's name (read off the sheet itself via
+     * {@link PdfTeamParser#extractPlayerName}), so {@link #loadTeams} — which keys teams by
+     * filename — can match them to standings names without the files having been hand-renamed first.
+     *
+     * @param pdfsDir folder of per-player team PDFs
+     * @return one human-readable log line per PDF, describing what happened to it (renamed, already
+     *         correctly named, no name found, or a naming conflict/failure), in filename order
+     * @throws IOException if a PDF's text can't be read
+     */
+    public static List<String> renamePdfsByPlayerName(File pdfsDir) throws IOException {
+        List<String> log = new ArrayList<>();
+        File[] pdfs = pdfsDir.listFiles((d, name) -> name.toLowerCase().endsWith(".pdf"));
+        if (pdfs == null) return log;
+        Arrays.sort(pdfs);
+
+        for (File pdf : pdfs) {
+            String playerName = PdfTeamParser.extractPlayerName(pdf);
+            if (playerName == null || playerName.isEmpty()) {
+                log.add(Messages.get("parsing.log.renameNoName", pdf.getName()));
+                continue;
+            }
+
+            File target = new File(pdfsDir, sanitizeFilename(playerName) + ".pdf");
+            if (target.equals(pdf)) {
+                log.add(Messages.get("parsing.log.renameAlreadyNamed", pdf.getName()));
+            } else if (target.exists()) {
+                log.add(Messages.get("parsing.log.renameTargetExists", pdf.getName(), target.getName()));
+            } else if (pdf.renameTo(target)) {
+                log.add(Messages.get("parsing.log.renamed", pdf.getName(), target.getName()));
+            } else {
+                log.add(Messages.get("parsing.log.renameFailed", pdf.getName()));
+            }
+        }
+        return log;
+    }
+
 
     private static boolean isSubsequence(List<String> shorter, List<String> longer) {
         int i = 0;

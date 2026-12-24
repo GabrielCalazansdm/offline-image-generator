@@ -24,6 +24,8 @@ public class Constants {
     public static final String SHOWDOWN_POKEMON_SRC = "https://play.pokemonshowdown.com/sprites/gen5/";
     /** Fallback (Pokemon Showdown) remote source for item sprite images. */
     public static final String SHOWDOWN_ITEM_SRC = "https://play.pokemonshowdown.com/sprites/itemicons/";
+    /** Last-resort (Serebii) remote source for item sprite images — notably covers homebrew/custom Mega Stones the other sources lack. */
+    public static final String SEREBII_ITEM_SRC = "https://www.serebii.net/itemdex/sprites/za/";
     /** Championship Points award table keyed by tournament type, each entry an array of {points, minPlayersThreshold} pairs. */
     public static final Map<String, int[][]> CP_DISTRIBUTION = buildCpDistribution();
 
